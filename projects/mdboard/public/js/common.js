@@ -229,7 +229,6 @@ async function refreshMonitor() {
 }
 
 /* 전역 노출 */
-window.Auth       = Auth;
 window.API        = API;
 window.formatSize = formatSize;
 window.formatDate = formatDate;

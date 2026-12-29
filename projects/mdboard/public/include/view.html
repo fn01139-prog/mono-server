@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>mdBoard - View</title>
   <link rel="stylesheet" href="/mdboard/css/view.css">
+  <link rel="stylesheet" href="/mdboard/css/knowledge.css">
   <!-- Marked.js (마크다운 파서) -->
   <script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"></script>
   <style>
@@ -35,6 +36,9 @@
         <button class="theme-btn" data-theme="green" title="Light Green"></button>
       </div>
 
+      <button class="view-action-btn" id="linkPanelBtn" onclick="toggleLinkPanel()" title="핵심 문장 · 키워드 · 연결된 문서" aria-expanded="false">
+        <span class="ico">🔗</span><span class="btn-label"> 연결</span>
+      </button>
       <button class="view-action-btn" onclick="editFile()">
         <span class="ico">✏️</span><span class="btn-label"> 편집</span>
       </button>
@@ -64,9 +68,13 @@
     </article>
   </div>
 
+  <!-- 핵심·연결 패널 (link-panel.js) -->
+  <aside class="link-panel" id="linkPanel" aria-label="핵심과 연결된 문서"></aside>
+
 </div>
 
 <script src="/mdboard/js/common.js"></script>
+<script src="/mdboard/js/link-panel.js"></script>
 <script src="/mdboard/js/view.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs/dist/pptxgen.bundle.js"></script>
 <script type="module">

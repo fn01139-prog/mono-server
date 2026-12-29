@@ -11,6 +11,7 @@ const pool    = require('../../shared/db');
 const { Marp } = require('@marp-team/marp-core');
 const perm    = require('./permissions');
 const mailer  = require('../../shared/mailer');
+const knowledge = require('./knowledge');
 const router  = express.Router();
 
 /* ── 인증 ─────────────────────────────────────────────────────────────── *
@@ -218,6 +219,22 @@ router.get('/file/*', async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 });
+
+/* ── 핵심 검색 · 키워드 맵 · 문서 연결 (knowledge.js) ──────────────────── *
+ * 모두 읽기 권한이 있는 문서만 대상으로 계산한다.
+ * ────────────────────────────────────────────────────────────────────── */
+const knowledgeRoute = (fn) => async (req, res) => {
+  try {
+    const data = fn(await perm.readableFilePaths(req), req);
+    if (!data) return res.status(404).json({ success: false, error: 'Not found' });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+router.get('/search',  knowledgeRoute((readable, req) => knowledge.search(readable, String(req.query.q || ''))));
+router.get('/graph',   knowledgeRoute((readable) => knowledge.graph(readable)));
+router.get('/context', knowledgeRoute((readable, req) => knowledge.context(readable, String(req.query.path || ''))));
 
 /* ── 파일 저장 ────────────────────────────────────────────────────────── */
 router.post('/save', async (req, res) => {

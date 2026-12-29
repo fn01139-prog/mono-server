@@ -315,6 +315,17 @@
     .move-folder-opt:hover { background: rgba(74,143,212,.1); border-color: rgba(74,143,212,.2); }
     .move-folder-opt.selected { background: rgba(74,143,212,.15); border-color: var(--shell-accent); color: #fff; }
 
+    /* ── 핵심 검색 / 키워드 맵 버튼 ─────────────────────── */
+    .sidebar-explore { display: flex; gap: 6px; margin-top: 7px; }
+    .sidebar-explore button {
+      flex: 1; padding: 6px 4px; border-radius: 4px; cursor: pointer;
+      background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
+      color: var(--shell-sidebar-text); font-size: 12px; white-space: nowrap;
+      transition: background .15s, border-color .15s;
+    }
+    .sidebar-explore button:hover  { background: var(--shell-sidebar-hover); }
+    .sidebar-explore button.active { background: var(--shell-sidebar-active); border-color: var(--shell-accent); color: #fff; }
+
     /* ── HTML 파일 섹션 ────────────────────────────────── */
     .sidebar-html-section { margin-top: 12px; }
 
@@ -392,9 +403,14 @@
       <input
         type="text"
         id="searchInput"
-        placeholder="🔍  문서 검색..."
+        placeholder="🔍  제목 검색 · Enter로 핵심 검색"
         oninput="filterFiles(this.value)"
+        onkeydown="if(event.key==='Enter' && !event.isComposing && this.value.trim())openExplore('search', this.value.trim())"
       >
+      <div class="sidebar-explore">
+        <button id="exploreSearchBtn" onclick="openExplore('search', document.getElementById('searchInput').value.trim())" title="본문 전체에서 핵심 문장만 찾기 (Ctrl+K)">🔎 핵심 검색</button>
+        <button id="exploreMapBtn" onclick="openExplore('map')" title="문서를 잇는 키워드를 한눈에 보기">🕸️ 키워드 맵</button>
+      </div>
     </div>
 
     <div class="sidebar-section-title">문서 목록</div>
@@ -505,6 +521,11 @@
               <div class="guide-card-icon">🖼️</div>
               <h3>이미지 삽입</h3>
               <p>에디터 툴바의 🖼️ 버튼 클릭 또는 에디터 영역에 <strong>드래그&드롭</strong>으로 이미지를 삽입합니다.</p>
+            </div>
+            <div class="guide-card">
+              <div class="guide-card-icon">🕸️</div>
+              <h3>찾기와 연결</h3>
+              <p><code>Ctrl+K</code>로 핵심 문장만 검색하고, <strong>키워드 맵</strong>에서 문서 사이의 연결을 봅니다. 본문에 <code>[[문서명]]</code>이나 <code>#태그</code>를 쓰면 서로 이어집니다.</p>
             </div>
             <div class="guide-card">
               <div class="guide-card-icon">🎨</div>
@@ -933,13 +954,36 @@ async function confirmMove() {
 }
 
 /* ── 뷰어 열기 ────────────────────────────────────────────────────── */
-function openView(filePath) {
+// at: { heading, nth, q } — 핵심 검색에서 넘어올 때 해당 구역으로 이동 + 검색어 강조
+function openView(filePath, at = {}) {
   setActiveItem(filePath);
-  showIframe('./include/view.html?file=' + encodeURIComponent(filePath));
+  let url = './include/view.html?file=' + encodeURIComponent(filePath);
+  if (at.heading) url += '&h=' + encodeURIComponent(at.heading) + '&n=' + (Number(at.nth) || 0);
+  if (at.q)       url += '&q=' + encodeURIComponent(at.q);
+  showIframe(url);
   currentMode = 'view';
   document.getElementById('headerFileInfo').textContent = filePath.split('/').pop().replace(/\.md$/i, '');
   closeSidebar();
 }
+
+/* ── 핵심 검색 · 키워드 맵 열기 ───────────────────────────────────── */
+function openExplore(tab, q = '') {
+  setActiveItem(null);
+  showIframe('./include/explore.html?tab=' + tab + (q ? '&q=' + encodeURIComponent(q) : ''));
+  currentMode = 'explore';
+  document.getElementById('headerFileInfo').textContent = '';
+  setExploreTab(tab);
+  closeSidebar();
+}
+function setExploreTab(tab) {
+  document.getElementById('exploreSearchBtn').classList.toggle('active', tab === 'search');
+  document.getElementById('exploreMapBtn').classList.toggle('active', tab === 'map');
+}
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && currentMode !== 'editor') {
+    e.preventDefault(); openExplore('search');
+  }
+});
 
 /* ── 에디터 열기 ──────────────────────────────────────────────────── */
 function openEditor(filePath) {
@@ -962,6 +1006,7 @@ function loadHome() {
   document.getElementById('mainFrame').style.display = 'none';
   document.getElementById('homeContent').style.display = '';
   setActiveItem(null);
+  setExploreTab(null);
   currentMode = 'home';
   document.getElementById('headerFileInfo').textContent = '';
   loadStats();
@@ -969,6 +1014,7 @@ function loadHome() {
 
 /* ── iframe 표시 ──────────────────────────────────────────────────── */
 function showIframe(url) {
+  setExploreTab(null);
   const frame   = document.getElementById('mainFrame');
   const content = document.getElementById('homeContent');
   frame.src = url;
@@ -1067,6 +1113,15 @@ function onFrameMessage(e) {
   switch (type) {
     case 'open-editor':
       openEditor(filePath); break;
+
+    case 'open-view':
+      openView(filePath, msg); break;
+
+    case 'open-explore':
+      openExplore(msg.tab === 'map' ? 'map' : 'search', msg.q || ''); break;
+
+    case 'explore-tab':
+      if (currentMode === 'explore') setExploreTab(msg.tab); break;
 
     case 'file-saved':
       loadFileList(); loadStats();

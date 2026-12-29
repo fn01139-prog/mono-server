@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mdBoard - 핵심 검색 · 키워드 맵</title>
+  <link rel="stylesheet" href="/mdboard/css/view.css">
+  <link rel="stylesheet" href="/mdboard/css/knowledge.css">
+</head>
+<body>
+<div class="view-root explore" id="exploreRoot">
+  <div class="ex-head">
+    <div class="ex-tabs" role="tablist">
+      <button role="tab" data-tab="search">핵심 검색</button>
+      <button role="tab" data-tab="map">키워드 맵</button>
+    </div>
+    <input class="ex-input" id="exInput" type="search" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="ex-body">
+    <div class="ex-search" id="tabSearch"><div class="ex-col" id="exResults"></div></div>
+    <div class="ex-map" id="tabMap" hidden>
+      <div class="map-stage">
+        <svg id="mapSvg" role="group" aria-label="키워드 연결 맵"><g id="mapView"></g></svg>
+        <div class="map-tools">
+          <div class="ex-tabs" id="mapMode">
+            <button data-mode="kw">키워드끼리</button>
+            <button data-mode="doc">문서와 함께</button>
+          </div>
+        </div>
+        <div class="map-zoom">
+          <button id="zoomIn" aria-label="확대">＋</button>
+          <button id="zoomOut" aria-label="축소">－</button>
+          <button id="zoomFit" aria-label="전체 보기" title="전체 보기">⤢</button>
+        </div>
+      </div>
+      <aside class="map-side" id="mapSide" aria-live="polite"></aside>
+    </div>
+  </div>
+</div>
+<script src="/mdboard/js/common.js"></script>
+<script src="/mdboard/js/explore.js"></script>
+</body>
+</html>

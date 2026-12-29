@@ -45,6 +45,7 @@ async function loadFile(filePath) {
     const data = await API.get(`/mdboard/api/file/${urlPath}`);
     if (!data.success) throw new Error(data.error || '파일 로드 실패');
     renderMarkdown(data);
+    LinkPanel.onDocument(filePath, document.getElementById('mdBody'));
   } catch (e) {
     showError(e.message);
   }
@@ -76,7 +77,10 @@ function renderMarkdown(data) {
       breaks: true,
       gfm: true
     });
-    let html = marked.parse(data.content);
+    // 맨 위 속성 블록(--- tags: … ---)은 본문에 보이지 않게 한다
+    const source = data.content.replace(/\r\n?/g, '\n')
+      .replace(/^\uFEFF?---\n([\s\S]*?)\n---(?:\n|$)/, (all, props) => /^[\w-]+\s*:/m.test(props) ? '' : all);
+    let html = marked.parse(source);
 
     // 코드 블록에 언어 속성 추가 (data-lang)
     html = html.replace(
