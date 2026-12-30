@@ -723,7 +723,10 @@ function renderSidebar(searchQuery) {
   let html = '';
   if (rootFiles_.length > 0 || foldersData.length === 0)
     html += renderFolderSection('__root__', '기본', rootFiles_, false);
-  foldersData.forEach(f => { html += renderFolderSection(f.name, f.name, f.files, true); });
+  foldersData.filter(f => !f.name.includes('/')).forEach(f => {
+    const subs = foldersData.filter(s => s.name.startsWith(f.name + '/'));
+    html += renderFolderSection(f.name, f.name, f.files, true, subs);
+  });
   html += '<div class="sidebar-add-folder ' + (canEdit ? 'visible' : '') + '" id="sidebarAddFolder" onclick="showNewFolderDialog()">＋ 새 폴더</div>';
 
   // HTML 파일 섹션
@@ -740,12 +743,16 @@ function renderSidebar(searchQuery) {
   list.innerHTML = html;
 }
 
-function renderFolderSection(key, displayName, files, isCustom) {
+// subs: 하위 폴더 [{ name: '상위/하위', files }]
+function renderFolderSection(key, displayName, files, isCustom, subs = []) {
   const isExpanded = expandedFolders.has(key);
   const canEdit    = !authRequired || Auth.isAuthenticated();
-  const idKey      = key.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const filesHtml  = files.length
-    ? files.map(f => renderFileItem(f)).join('')
+  // 한글을 '_'로 바꾸면 글자 수가 같은 폴더끼리 id가 겹쳐 엉뚱한 폴더가 펼쳐진다 → 문자 코드로 구분
+  const idKey      = [...key].map(c => c.codePointAt(0).toString(36)).join('-');
+  const count      = files.length + subs.reduce((n, s) => n + s.files.length, 0);
+  const subsHtml   = subs.map(s => renderFolderSection(s.name, s.name.split('/').pop(), s.files, true)).join('');
+  const filesHtml  = files.length || subs.length
+    ? subsHtml + files.map(f => renderFileItem(f)).join('')
     : '<div style="padding:5px 10px 5px 6px; font-size:11px; color:#4a6275; font-style:italic;">빈 폴더</div>';
   const menuBtn = isCustom && canEdit
     ? '<button class="sf-menu-btn" onclick="event.stopPropagation();deleteFolderConfirm(\'' + escHtml(key) + '\')" title="폴더 삭제">🗑</button>'
@@ -755,7 +762,7 @@ function renderFolderSection(key, displayName, files, isCustom) {
       '<span class="sf-arrow">' + (isExpanded ? '▾' : '▸') + '</span>' +
       '<span class="sf-icon">📁</span>' +
       '<span class="sf-name">' + escHtml(displayName) + '</span>' +
-      '<span class="sf-count">' + files.length + '</span>' +
+      '<span class="sf-count">' + count + '</span>' +
       menuBtn +
     '</div>' +
     '<div class="sidebar-folder-body" id="sfb-' + escHtml(idKey) + '" ' + (isExpanded ? '' : 'style="display:none"') + '>' +
@@ -818,6 +825,8 @@ function filterFiles(query) { renderSidebar(query); }
 function showNewFolderDialog() {
   if (authRequired && !Auth.isAuthenticated()) { showToast('인증 후 이용 가능합니다.', 'error'); return; }
   document.getElementById('newFolderInput').value = '';
+  document.getElementById('newFolderParent').innerHTML = '<option value="">상위 폴더 없음</option>' +
+    foldersData.filter(f => !f.name.includes('/')).map(f => '<option value="' + escHtml(f.name) + '">' + escHtml(f.name) + ' 아래에</option>').join('');
   document.getElementById('newFolderModal').classList.add('open');
   setTimeout(() => document.getElementById('newFolderInput').focus(), 50);
 }
@@ -827,11 +836,14 @@ function closeNewFolderDialog() {
 async function confirmCreateFolder() {
   const name = document.getElementById('newFolderInput').value.trim();
   if (!name) { showToast('폴더명을 입력하세요.', 'error'); return; }
+  if (/[\\/]/.test(name)) { showToast('폴더명에는 /를 쓸 수 없습니다. 상위 폴더를 목록에서 고르세요.', 'error'); return; }
+  const parent = document.getElementById('newFolderParent').value;
   try {
-    const data = await API.post('/mdboard/api/folders', { name });
+    const data = await API.post('/mdboard/api/folders', { name: parent ? parent + '/' + name : name });
     if (!data.success) throw new Error(data.error);
     showToast('폴더 생성: ' + data.name, 'success');
     closeNewFolderDialog();
+    if (parent) expandedFolders.add(parent);
     expandedFolders.add(data.name);
     loadFileList();
   } catch (e) { showToast('폴더 생성 실패: ' + e.message, 'error'); }
@@ -925,7 +937,7 @@ function showMoveDialog(filePath) {
 
   let html = '<div class="move-folder-opt ' + (!curFolder ? 'selected' : '') + '" onclick="selectMoveFolder(null,this)">📁 기본</div>';
   foldersData.forEach(f => {
-    html += '<div class="move-folder-opt ' + (curFolder === f.name ? 'selected' : '') + '" onclick="selectMoveFolder(\'' + escHtml(f.name) + '\',this)">📁 ' + escHtml(f.name) + '</div>';
+    html += '<div class="move-folder-opt ' + (curFolder === f.name ? 'selected' : '') + '" onclick="selectMoveFolder(\'' + escHtml(f.name) + '\',this)"' + (f.name.includes('/') ? ' style="margin-left:16px"' : '') + '>📁 ' + escHtml(f.name.split('/').pop()) + '</div>';
   });
   document.getElementById('moveFolderList').innerHTML = html;
   document.getElementById('moveFileModal').classList.add('open');
@@ -1183,6 +1195,7 @@ function escHtml(str) {
 <div class="modal-overlay" id="newFolderModal" onclick="if(event.target===this)closeNewFolderDialog()">
   <div class="modal">
     <h3>📁 새 폴더 만들기</h3>
+    <select id="newFolderParent" aria-label="상위 폴더" style="width:100%; padding:7px 10px; margin-bottom:8px; background:#1a2535; border:1px solid rgba(255,255,255,.15); border-radius:6px; color:#e0e8f0; font-size:13px;"></select>
     <input type="text" id="newFolderInput" placeholder="폴더명 입력"
            onkeydown="if(event.key==='Enter')confirmCreateFolder();if(event.key==='Escape')closeNewFolderDialog()">
     <div class="modal-btns">

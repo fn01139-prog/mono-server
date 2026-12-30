@@ -42,8 +42,10 @@
   /* ── 폴더 필터: 전체 + 각 폴더 (검색·맵 공통) ── */
   function renderFolders() {
     $('wordsBtn').hidden = !graph.canManage;
-    const list = graph.folders || [], total = list.reduce((n, f) => n + f.count, 0);
-    $('exFolders').innerHTML = list.length < 2 ? '' : [{ key: '', name: '전체', count: total }, ...list]
+    const list = graph.folders || [], total = list.reduce((n, f) => n + (f.key.includes('/') ? 0 : f.count), 0), top = folder.split('/')[0];
+    $('exFolders').innerHTML = list.length < 2 ? '' : [{ key: '', name: '전체', count: total },
+      ...list.filter(f => !f.key.includes('/') || f.key.split('/')[0] === top) // 하위 폴더는 그 상위 폴더를 골랐을 때만
+        .map(f => f.key.includes('/') ? { ...f, name: '└ ' + f.key.split('/').pop() } : f)]
       .map(f => `<button class="kn-chip" data-folder="${esc(f.key)}" aria-pressed="${f.key === folder}">${esc(f.name)}<i>${f.count}</i></button>`).join('');
   }
   function setFolder(next) {

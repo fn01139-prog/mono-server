@@ -12,6 +12,7 @@ const fs   = require('fs');
 const path = require('path');
 const driveClient = require('../../projects/mdboard/driveClient');
 const { CONTENTS_DIR } = require('../../projects/mdboard/paths');
+const { listMdPaths } = require('../../projects/mdboard/pathSafety');
 
 const MIME_BY_EXT = {
   '.md':   'text/markdown',
@@ -29,31 +30,17 @@ function mimeFor(relPath) {
   return MIME_BY_EXT[path.extname(relPath).toLowerCase()] || 'application/octet-stream';
 }
 
-/** 볼륨 내 백업 대상 파일의 상대경로 목록 (mdboard 폴더 구조 규칙: 최대 2단계 + img/) */
+/** 볼륨 내 백업 대상 파일의 상대경로 목록 (루트의 md/html, 모든 폴더의 md, img/) */
 function collectFiles(contentsDir) {
-  const results = [];
-  let entries;
-  try {
-    entries = fs.readdirSync(contentsDir, { withFileTypes: true });
-  } catch {
-    return results;
-  }
-  for (const e of entries) {
-    if (e.isFile()) {
-      if (/\.(md|html?)$/i.test(e.name)) results.push(e.name);
-    } else if (e.isDirectory()) {
-      if (e.name === 'img') {
-        fs.readdirSync(path.join(contentsDir, 'img'))
-          .filter(f => /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(f))
-          .forEach(f => results.push(`img/${f}`));
-      } else {
-        fs.readdirSync(path.join(contentsDir, e.name))
-          .filter(f => f.endsWith('.md'))
-          .forEach(f => results.push(`${e.name}/${f}`));
-      }
-    }
-  }
-  return results;
+  const names = (dir, re) => {
+    try { return fs.readdirSync(path.join(contentsDir, dir), { withFileTypes: true }).filter(e => e.isFile() && re.test(e.name)).map(e => e.name); }
+    catch { return []; }
+  };
+  return [
+    ...names('', /\.html?$/i),
+    ...listMdPaths(),
+    ...names('img', /\.(jpg|jpeg|png|gif|webp|svg)$/i).map(f => `img/${f}`),
+  ];
 }
 
 async function run() {
