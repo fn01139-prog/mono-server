@@ -151,6 +151,19 @@
       font-size: 11px; font-family: 'Consolas', monospace;
     }
 
+    .know-guide { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .know-guide .guide-card { display: flex; flex-direction: column; }
+    .know-guide h3 { font-size: 14px; }
+    .know-guide p, .know-guide li { font-size: 12.5px; color: #4a5568; word-break: keep-all; }
+    .know-guide ul { margin: 8px 0 0; padding-left: 16px; line-height: 1.9; }
+    .know-guide button {
+      margin-top: auto; align-self: flex-start; padding: 7px 12px; border-radius: 6px;
+      border: 1px solid #4a8fd4; background: #fff; color: #2f6fb0;
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .know-guide ul + button { margin-top: 14px; }
+    .know-guide button:hover { background: #f0f7ff; }
+
     /* 빈 상태 */
     .home-empty {
       text-align: center; padding: 40px;
@@ -500,6 +513,52 @@
         </div>
       </div>
 
+      <!-- 핵심 검색 · 키워드 맵 사용법 -->
+      <div class="home-section">
+        <div class="section-title">핵심 검색 · 키워드 맵</div>
+        <div class="guide-grid know-guide">
+          <div class="guide-card">
+            <h3>🔎 핵심 검색 <code>Ctrl+K</code></h3>
+            <p>본문 전체에서 관련 단락의 핵심 문장만 보여줍니다. 누르면 문서의 그 위치로 이동합니다.</p>
+            <ul>
+              <li><code>급여 소급</code> 두 단어 모두 포함</li>
+              <li><code>"4대 보험"</code> 구문 그대로</li>
+              <li><code>급여 -한국</code> 단어 제외</li>
+              <li><code>#태그</code> <code>폴더:SAP</code> <code>파일:급여</code></li>
+            </ul>
+            <button type="button" onclick="openExplore('search')">핵심 검색 열기</button>
+          </div>
+          <div class="guide-card">
+            <h3>🕸️ 키워드 맵</h3>
+            <p>여러 문서에 나오는 키워드를 선으로 이어 보여줍니다. 키워드를 누르면 함께 나오는 키워드와 문서별 핵심 문장이 나옵니다.</p>
+            <ul>
+              <li>위쪽 버튼으로 전체 또는 폴더별로 보기</li>
+              <li>불필요한 단어는 <strong>단어 관리</strong>에서 제외 (관리자)</li>
+            </ul>
+            <button type="button" onclick="openExplore('map')">키워드 맵 열기</button>
+          </div>
+          <div class="guide-card">
+            <h3>🔗 문서 연결</h3>
+            <p>문서를 열고 <strong>연결</strong>을 누르면 핵심 문장, 키워드, 비슷한 문서가 나옵니다.</p>
+            <ul>
+              <li><code>[[문서명]]</code> 다른 문서로 링크</li>
+              <li><code>[[문서명|표시할 글]]</code> 글자 바꿔 링크</li>
+              <li><code>#태그</code> 같은 태그끼리 묶기</li>
+            </ul>
+          </div>
+          <div class="guide-card">
+            <h3>✨ 핵심이 잘 뽑히게 쓰는 법</h3>
+            <p>핵심 문장과 키워드는 AI 없이 규칙으로 자동 추출하며, 본문 문장을 그대로 보여줍니다.</p>
+            <ul>
+              <li><code>## 소제목</code>으로 내용 나누기 (소제목마다 한 문장씩 후보)</li>
+              <li>중요한 말은 <code>**굵게**</code> 표시</li>
+              <li><code>용어: 설명</code> 형식으로 쓰기</li>
+              <li>제목에 문서의 주제어 넣기</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
       <!-- 두 컬럼: 사용 가이드 + 마크다운 참조 -->
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-bottom:28px;">
 
@@ -521,11 +580,6 @@
               <div class="guide-card-icon">🖼️</div>
               <h3>이미지 삽입</h3>
               <p>에디터 툴바의 🖼️ 버튼 클릭 또는 에디터 영역에 <strong>드래그&드롭</strong>으로 이미지를 삽입합니다.</p>
-            </div>
-            <div class="guide-card">
-              <div class="guide-card-icon">🕸️</div>
-              <h3>찾기와 연결</h3>
-              <p><code>Ctrl+K</code>로 핵심 문장만 검색하고, <strong>키워드 맵</strong>에서 문서 사이의 연결을 봅니다. 본문에 <code>[[문서명]]</code>이나 <code>#태그</code>를 쓰면 서로 이어집니다.</p>
             </div>
             <div class="guide-card">
               <div class="guide-card-icon">🎨</div>

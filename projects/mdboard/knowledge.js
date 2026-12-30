@@ -266,7 +266,7 @@ function refresh() {
 /* ══ 4. 키워드 통계 (사용자가 읽을 수 있는 문서만 대상) ═══════════════════ */
 
 const corpusCache = new Map();
-const WEIGHT = { title: 6, tag: 8, heading: 3, strong: 2, body: 1 };
+const WEIGHT = { title: 6, heading: 3, strong: 2, body: 1 };
 
 const ROOT = '__root__'; // 폴더에 넣지 않은 문서('기본') — index.html 사이드바와 같은 키
 const folderKey = (d) => d.folder || ROOT;
