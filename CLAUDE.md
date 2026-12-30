@@ -88,7 +88,7 @@ Create `projects/<name>/index.js` exporting an Express Router, and optionally a 
 
 | Prefix | Description | Notes |
 |--------|-------------|-------|
-| `/mdboard` | Markdown document platform | 폴더 분류; 파일 CRUD + 이미지 업로드(multer); HTML 파일 업로드/뷰어; Marp HTML/PDF 내보내기; 콘텐츠는 Railway 볼륨(`/data/contents/mdboard`, `projects/mdboard/paths.js`)에 상시 저장 — Google Drive는 `mdboard-drive-backup` 배치잡으로 월 1회 백업만 담당(레거시 Drive 백업분은 `scripts/mdboard-drive-migrate.js`로 1회 이관); **파일별 소유/공유 권한** (`mdboard_files`, `mdboard_file_grants`); **핵심 검색·키워드 맵·문서 연결**(`knowledge.js`, `GET /search`·`/graph`·`/context`) — DB 없이 md 파일을 메모리에 색인(수정시각·크기 기준 자동 갱신), 읽기 권한 있는 문서만 집계 |
+| `/mdboard` | Markdown document platform | 폴더 분류; 파일 CRUD + 이미지 업로드(multer); HTML 파일 업로드/뷰어; Marp HTML/PDF 내보내기; 콘텐츠는 Railway 볼륨(`/data/contents/mdboard`, `projects/mdboard/paths.js`)에 상시 저장 — Google Drive는 `mdboard-drive-backup` 배치잡으로 월 1회 백업만 담당(레거시 Drive 백업분은 `scripts/mdboard-drive-migrate.js`로 1회 이관); **파일별 소유/공유 권한** (`mdboard_files`, `mdboard_file_grants`); **핵심 검색·키워드 맵·문서 연결**(`knowledge.js`, `GET /search`·`/graph`·`/context`) — DB 없이 md 파일을 메모리에 색인(수정시각·크기 기준 자동 갱신), 읽기 권한 있는 문서만 집계; 키워드 제외 단어는 화면의 "단어 관리"(admin, `GET·POST /stopwords`)에서 바꾸며 콘텐츠 폴더의 `.knowledge-words.json`에 저장 |
 | `/portfolio` | Personal portfolio page builder | SPA mode; **PostgreSQL** (`portfolio_pages`); `owner_id` 격리; `status='published'` 페이지는 비로그인 공개 조회 |
 | `/aptloan` | 아파트 대출 계산기 | SPA mode; 입주비용·중도금이자·대출 상환 시뮬레이터; 서버 데이터 없음 |
 | `/floorplan` | 평면도 그리기 | SPA mode; **PostgreSQL** (`floorplan_templates`, `floorplan_categories`); 조회는 로그인 사용자 전원, 수정은 소유자/admin만 |

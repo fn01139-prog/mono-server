@@ -55,6 +55,19 @@ mark, .kn-hit { background: var(--v-mark-bg); color: inherit; border-radius: 2px
 .ex-input { flex: 1; min-width: 200px; max-width: 620px; padding: 9px 13px; border: 1px solid var(--v-border); border-radius: 7px; background: var(--v-bg); color: var(--v-text); font: inherit; font-size: 15px; }
 .ex-input:focus { outline: 2px solid var(--v-tag-bar); outline-offset: -1px; }
 .ex-input::placeholder { color: var(--v-text-sub); }
+.ex-manage { margin-left: auto; padding: 8px 14px; border: 1px solid var(--v-border); border-radius: 7px; background: var(--v-surface); color: var(--v-text); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.ex-manage:hover, .ex-manage:focus-visible { border-color: var(--v-link); color: var(--v-link); }
+.words, .words .ex-input { box-sizing: border-box; }
+.words { width: min(560px, calc(100vw - 28px)); max-height: min(680px, calc(100vh - 28px)); margin: auto; padding: 18px 22px 24px; overflow-y: auto; border: 1px solid var(--v-border); border-radius: 12px; background: var(--v-surface); color: var(--v-text); font-size: 13px; line-height: 1.55; }
+.words::backdrop { background: rgba(0,0,0,.45); }
+.words header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.words h2 { font-size: 18px; margin: 0; color: var(--v-heading); }
+.words header button { width: 36px; height: 36px; border: 0; border-radius: 6px; background: none; color: var(--v-text-sub); font-size: 15px; cursor: pointer; }
+.words header button:hover { background: var(--v-code-bg); }
+.words form { display: flex; gap: 8px; } .words .ex-input { order: 0; flex: 1; min-width: 0; max-width: none; flex-basis: 0; }
+.words-msg { min-height: 20px; margin: 8px 0 10px; color: var(--v-link); }
+.words .ex-h { margin: 16px 0 8px; } .words summary { cursor: pointer; margin: 18px 0 10px; font-weight: 700; color: var(--v-text-sub); }
+.words .kn-chip b { font-weight: 400; color: var(--v-text-sub); margin-left: 6px; }
 .ex-folders { flex-basis: 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
 .ex-folders:empty { display: none; }
 .ex-folders .kn-chip { flex-shrink: 0; white-space: nowrap; }

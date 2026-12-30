@@ -17,11 +17,12 @@ const { CONTENTS_DIR } = require('./paths');
 
 /* ══ 1. 텍스트 처리 ═══════════════════════════════════════════════════════ */
 
+let version = 0; // 문서나 제외 단어가 바뀔 때마다 올라가 통계 캐시를 새로 만든다
 const nfc  = (s) => String(s).normalize('NFC');
 const norm = (s) => nfc(s).toLowerCase().trim();
 
-// 어느 문서에나 나와서 연결 고리로 쓸모없는 단어. 결과에 불필요한 단어가 보이면 여기에 추가.
-const STOPWORDS = new Set((
+// 어느 문서에나 나와서 연결 고리로 쓸모없는 단어의 기본값. 화면의 '단어 관리'에서 더하거나 뺄 수 있다.
+const DEFAULT_STOPWORDS = new Set((
   '그리고 그러나 하지만 또는 또한 이는 이를 이때 경우 때문 통해 위해 대한 대해 관련 따라 따른 가능 불가 필요 사용 이용 적용 ' +
   '항목 내용 설명 비고 예시 예제 참고 주의 정리 개요 목차 요약 결론 방법 방식 종류 구분 목적 특징 기본 주요 전체 일부 모든 각각 해당 ' +
   '이상 이하 이후 이전 다음 현재 기준 최신 최종 최대 최소 추가 변경 수정 삭제 확인 실행 설정 처리 생성 지원 제공 포함 제외 완료 진행 작성 ' +
@@ -34,6 +35,53 @@ const STOPWORDS = new Set((
 const JOSA = ['으로써', '으로서', '에서는', '에서의', '으로는', '이라는', '에게서', '까지의', '에서', '에게', '으로', '까지', '부터', '보다', '처럼', '마다', '라는', '이란', '이나', '이며', '에는', '와의', '과의',
   '은', '는', '이', '가', '을', '를', '의', '에', '로', '와', '과', '도', '만', '란', '나'];
 const VERB = /(하였습니다|되었습니다|했습니다|됐습니다|합니다|됩니다|입니다|습니다|십시오|하세요|한다|된다|하는|되는|하여|되어|해서|해야|했다|됐다|하고|되고|하면|되면|하기|되기|하며|되며|하지|되지|하도록|되도록|시킨다|시키는|이다|있다|없다|있는|없는|하던|한|된|할|될|함|됨|해|돼|적인|적으로)$/;
+
+/* ── 제외 단어: 기본값 + 관리자가 바꾼 내용(파일) ── *
+ * 콘텐츠 폴더에 두어 재배포·백업 때 함께 유지된다. 점(.)으로 시작하는 파일이라
+ * express.static 이 외부로 내보내지 않는다. */
+const WORDS_FILE = path.join(CONTENTS_DIR, '.knowledge-words.json');
+let custom = { added: [], removed: [] }, wordsSig = null, wordsError = null;
+let STOPWORDS = DEFAULT_STOPWORDS;
+
+function loadWords() {
+  let sig = 'none', next = { added: [], removed: [] }, error = null;
+  try {
+    const st = fs.statSync(WORDS_FILE);
+    sig = `${st.mtimeMs}:${st.size}`;
+    if (sig === wordsSig) return;
+    const j = JSON.parse(fs.readFileSync(WORDS_FILE, 'utf8'));
+    next = { added: (j.added || []).map(norm), removed: (j.removed || []).map(norm) };
+  } catch (e) {
+    if (e.code !== 'ENOENT') { error = e; console.error(`[mdboard] 제외 단어 파일을 읽지 못함: ${e.message}`); }
+  }
+  if (sig === wordsSig) return;
+  wordsSig = sig; wordsError = error; custom = next;
+  STOPWORDS = new Set([...DEFAULT_STOPWORDS].filter(w => !next.removed.includes(w)).concat(next.added));
+  version++;
+}
+
+function getWords() {
+  loadWords();
+  const ko = (a, b) => a.localeCompare(b, 'ko');
+  return { added: [...custom.added].sort(ko), removed: [...custom.removed].sort(ko),
+           defaults: [...DEFAULT_STOPWORDS].filter(w => !custom.removed.includes(w)).sort(ko) };
+}
+
+/** words를 제외(excluded=true)하거나 다시 쓰게(false) 한다 */
+function setWords(words, excluded) {
+  loadWords();
+  if (wordsError) throw new Error('제외 단어 파일이 손상되어 저장하지 않았습니다: ' + WORDS_FILE);
+  const added = new Set(custom.added), removed = new Set(custom.removed);
+  for (const w of new Set(words.map(norm))) {
+    if (w.length < 2 || w.length > 60 || /[\s,]/.test(w)) continue;
+    if (excluded) { removed.delete(w); if (!DEFAULT_STOPWORDS.has(w)) added.add(w); }
+    else          { added.delete(w);   if (DEFAULT_STOPWORDS.has(w)) removed.add(w); }
+  }
+  const tmp = `${WORDS_FILE}.tmp`; // 쓰다 멈춰도 기존 파일이 깨지지 않게
+  fs.writeFileSync(tmp, JSON.stringify({ added: [...added], removed: [...removed] }, null, 2), 'utf8');
+  fs.renameSync(tmp, WORDS_FILE);
+  return getWords();
+}
 
 /** 마크다운 기호 제거 → 사람이 읽는 문장 */
 function plain(s) {
@@ -181,7 +229,6 @@ function parseDoc(relPath, raw) {
 /* ══ 3. 색인 (변경된 파일만 다시 읽음) ════════════════════════════════════ */
 
 const docs = new Map(); // relPath → parsed doc
-let version = 0;
 
 function listMd() {
   const out = [];
@@ -194,6 +241,7 @@ function listMd() {
 }
 
 function refresh() {
+  loadWords();
   const seen = new Set();
   for (const rel of listMd()) {
     try {
@@ -539,4 +587,4 @@ function context(readable, relPath) {
   };
 }
 
-module.exports = { search, graph, context, parseQuery, parseDoc };
+module.exports = { getWords, setWords, search, graph, context, parseQuery, parseDoc };

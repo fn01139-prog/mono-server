@@ -41,6 +41,7 @@
 
   /* ── 폴더 필터: 전체 + 각 폴더 (검색·맵 공통) ── */
   function renderFolders() {
+    $('wordsBtn').hidden = !graph.canManage;
     const list = graph.folders || [], total = list.reduce((n, f) => n + f.count, 0);
     $('exFolders').innerHTML = list.length < 2 ? '' : [{ key: '', name: '전체', count: total }, ...list]
       .map(f => `<button class="kn-chip" data-folder="${esc(f.key)}" aria-pressed="${f.key === folder}">${esc(f.name)}<i>${f.count}</i></button>`).join('');
@@ -107,6 +108,67 @@
         <tr><td><code>#태그</code></td><td>태그가 붙은 문서</td></tr>
         <tr><td><code>파일:SAP</code> <code>폴더:학습</code></td><td>제목이나 폴더로 한정</td></tr></table>`;
   }
+
+  /* ══ 단어 관리 (admin) ══ */
+  async function saveWords(words, excluded) {
+    const r = await API.post('/mdboard/api/stopwords', { words, excluded });
+    graph = null; // 맵·키워드를 새 기준으로 다시 불러온다
+    if (tab === 'map') await showMap(); else runSearch();
+    return r;
+  }
+  function renderWords(w) {
+    const list = (words, act, mark, title) => `<div class="kn-chips">${words.map(x =>
+      `<button class="kn-chip" data-word="${esc(x)}" data-act="${act}" title="${title}">${esc(x)}<b>${mark}</b></button>`).join('')}</div>`;
+    const open = $('wordsList').querySelector('details')?.open;
+    $('wordsList').innerHTML =
+      `<p class="ex-h">직접 제외한 단어 ${w.added.length}개${w.added.length ? ' · 누르면 다시 씁니다' : ''}</p>` +
+      (w.added.length ? list(w.added, 'use', '✕', '눌러서 다시 쓰기') : '<p class="ex-info">아직 없습니다.</p>') +
+      (w.removed.length ? `<p class="ex-h">기본 제외에서 되살린 단어 ${w.removed.length}개 · 누르면 다시 제외합니다</p>${list(w.removed, 'hide', '✕', '눌러서 다시 제외')}` : '') +
+      `<details${open ? ' open' : ''}><summary>기본 제외 단어 ${w.defaults.length}개</summary><p class="ex-info">누르면 키워드로 다시 씁니다.</p>${list(w.defaults, 'use', '✕', '눌러서 키워드로 쓰기')}</details>`;
+  }
+  async function changeWords(words, excluded) {
+    try {
+      renderWords(await saveWords(words, excluded));
+      const name = words.length > 1 ? `단어 ${words.length}개` : `‘${words[0]}’`;
+      $('wordsMsg').textContent = excluded ? `제외했습니다: ${name}` : `다시 키워드로 씁니다: ${name}`;
+      return true;
+    } catch (e) { $('wordsMsg').textContent = `저장하지 못했습니다. (${e.message})`; return false; }
+  }
+  $('wordsBtn').onclick = async () => {
+    $('wordsMsg').textContent = ''; $('wordsList').innerHTML = '';
+    $('wordsDlg').showModal();
+    try { renderWords(await API.get('/mdboard/api/stopwords')); }
+    catch (e) { $('wordsMsg').textContent = `목록을 불러오지 못했습니다. (${e.message})`; }
+  };
+  $('wordsClose').onclick = () => $('wordsDlg').close();
+  $('wordsDlg').addEventListener('click', e => {
+    if (e.target === $('wordsDlg')) return $('wordsDlg').close(); // 바깥을 누르면 닫기
+    const b = e.target.closest('[data-word]');
+    if (b) changeWords([b.dataset.word], b.dataset.act === 'hide');
+  });
+  $('wordsForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const words = [...new Set($('wordsInput').value.split(/[\s,]+/).filter(Boolean))];
+    if (!words.length) return;
+    if (words.some(w => w.length < 2)) { $('wordsMsg').textContent = '두 글자 이상만 등록할 수 있습니다.'; return; }
+    if (await changeWords(words, true)) $('wordsInput').value = '';
+    $('wordsInput').focus();
+  });
+  /** 맵에서 고른 키워드를 바로 제외 (되돌리기 제공) */
+  async function excludeKey(word, label, excluded) {
+    try {
+      await saveWords([word], excluded);
+      if (excluded) $('mapSide').insertAdjacentHTML('afterbegin',
+        `<p class="ex-info">‘${esc(label)}’을(를) 제외했습니다. <button class="kn-chip" data-undo="${esc(word)}">되돌리기</button></p>`);
+      $('mapSide').scrollTop = 0;
+    } catch (e) { $('mapSide').insertAdjacentHTML('afterbegin', `<p class="ex-info">저장하지 못했습니다. (${esc(e.message)})</p>`); }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-exclude],[data-undo]');
+    if (!b) return;
+    b.disabled = true;
+    b.dataset.undo ? excludeKey(b.dataset.undo, '', false) : excludeKey(b.dataset.exclude, b.dataset.label, true);
+  });
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-path],[data-q],[data-key],[data-folder]');
@@ -310,7 +372,7 @@
       side.scrollTop = 0; return;
     }
     const q = n.type === 'tag' ? n.label : quote(n.label);
-    side.innerHTML = `<h2>${esc(n.label)}</h2><p class="ex-info">문서 ${n.docs.length}개</p><div id="sideKeys"></div><div id="sideHits">${docButtons(n.docs)}</div>`;
+    side.innerHTML = `<h2>${esc(n.label)}</h2><p class="ex-info">문서 ${n.docs.length}개</p>${graph.canManage && n.type === 'kw' ? `<button class="kn-chip" data-exclude="${esc(n.id.slice(2))}" data-label="${esc(n.label)}">이 단어 제외</button>` : ''}<div id="sideKeys"></div><div id="sideHits">${docButtons(n.docs)}</div>`;
     side.scrollTop = 0;
     const kws = near.filter(x => x.type === 'kw');
     if (kws.length) $('sideKeys').innerHTML = `<p class="ex-h">함께 나오는 키워드</p>${nodeChips(kws)}`;
