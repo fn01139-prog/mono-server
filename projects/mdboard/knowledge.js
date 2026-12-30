@@ -14,6 +14,7 @@ const fs     = require('fs');
 const path   = require('path');
 const crypto = require('crypto');
 const { CONTENTS_DIR } = require('./paths');
+const { listMdPaths } = require('./pathSafety');
 
 /* ══ 1. 텍스트 처리 ═══════════════════════════════════════════════════════ */
 
@@ -222,7 +223,7 @@ function parseDoc(relPath, raw) {
   if (fence) add('code', code.join('\n'));
   flush();
 
-  return { path: relPath, folder: relPath.includes('/') ? relPath.split('/')[0] : null, fileName,
+  return { path: relPath, folder: relPath.includes('/') ? relPath.split('/').slice(0, -1).join('/') : null, fileName,
            title: title || fileName, aliases, tags: tagSet, links, sections };
 }
 
@@ -230,20 +231,10 @@ function parseDoc(relPath, raw) {
 
 const docs = new Map(); // relPath → parsed doc
 
-function listMd() {
-  const out = [];
-  for (const e of fs.readdirSync(CONTENTS_DIR, { withFileTypes: true })) {
-    if (e.isFile() && e.name.endsWith('.md')) out.push(e.name);
-    else if (e.isDirectory() && e.name !== 'img')
-      for (const f of fs.readdirSync(path.join(CONTENTS_DIR, e.name))) if (f.endsWith('.md')) out.push(`${e.name}/${f}`);
-  }
-  return out;
-}
-
 function refresh() {
   loadWords();
   const seen = new Set();
-  for (const rel of listMd()) {
+  for (const rel of listMdPaths()) {
     try {
       const abs  = path.join(CONTENTS_DIR, rel);
       const stat = fs.statSync(abs);
@@ -270,11 +261,12 @@ const WEIGHT = { title: 6, tag: 8, heading: 3, strong: 2, body: 1 };
 
 const ROOT = '__root__'; // 폴더에 넣지 않은 문서('기본') — index.html 사이드바와 같은 키
 const folderKey = (d) => d.folder || ROOT;
+const inFolder  = (d, folder) => folderKey(d) === folder || folderKey(d).startsWith(`${folder}/`); // 상위 폴더를 고르면 하위까지
 
 /** folder: null이면 전체. 지정하면 키워드 통계까지 그 폴더 문서만으로 계산한다 */
 function getCorpus(readable, folder = null) {
   refresh();
-  const list = [...docs.values()].filter(d => (readable === null || readable.has(d.path)) && (!folder || folderKey(d) === folder));
+  const list = [...docs.values()].filter(d => (readable === null || readable.has(d.path)) && (!folder || inFolder(d, folder)));
   const key  = `${version}|${folder || ''}|${readable === null ? '*' : list.map(d => d.path).join('\n')}`;
   if (corpusCache.has(key)) return corpusCache.get(key);
 
@@ -471,11 +463,14 @@ function search(readable, q, folder = null, limit = 20) {
 
 /* ══ 6. 키워드 맵 ═════════════════════════════════════════════════════════ */
 
-/** 읽을 수 있는 문서가 있는 폴더와 문서 수 ('기본'이 맨 앞) */
+/** 읽을 수 있는 문서가 있는 폴더와 문서 수 ('기본'이 맨 앞, 상위 폴더 수에는 하위 폴더 문서도 포함) */
 function folders(readable) {
   refresh();
   const n = new Map();
-  for (const d of docs.values()) if (readable === null || readable.has(d.path)) n.set(folderKey(d), (n.get(folderKey(d)) || 0) + 1);
+  for (const d of docs.values()) if (readable === null || readable.has(d.path)) {
+    const parts = folderKey(d).split('/');
+    parts.forEach((_, i) => { const k = parts.slice(0, i + 1).join('/'); n.set(k, (n.get(k) || 0) + 1); });
+  }
   return [...n].map(([key, count]) => ({ key, name: key === ROOT ? '기본' : key, count }))
     .sort((a, b) => (b.key === ROOT) - (a.key === ROOT) || a.name.localeCompare(b.name, 'ko'));
 }

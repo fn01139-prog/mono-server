@@ -72,7 +72,7 @@ const htmlUpload = multer({
 });
 
 /* ── 경로 보안 헬퍼 (publish-routes.js와 공용, pathSafety.js에 단일 정의) ── */
-const { safePath, safeHtmlPath, safeFolderPath } = require('./pathSafety');
+const { safePath, safeHtmlPath, safeFolderPath, cleanFolder, listFolders, listMdIn } = require('./pathSafety');
 
 /* ── 파일 정보 ────────────────────────────────────────────────────────── */
 function getFileInfo(filename, folder = null) {
@@ -111,22 +111,9 @@ function getAllHtmlFileInfos() {
   } catch { return []; }
 }
 
-// 모든 .md 파일 수집 (서브폴더 포함)
+// 모든 .md 파일 수집 (하위 폴더 포함)
 function getAllMdFileInfos() {
-  const result = [];
-  const entries = fs.readdirSync(CONTENTS_DIR, { withFileTypes: true });
-  entries.forEach(e => {
-    if (e.isFile() && e.name.endsWith('.md')) {
-      result.push(getFileInfo(e.name, null));
-    } else if (e.isDirectory() && e.name !== 'img') {
-      try {
-        fs.readdirSync(path.join(CONTENTS_DIR, e.name))
-          .filter(f => f.endsWith('.md'))
-          .forEach(f => result.push(getFileInfo(f, e.name)));
-      } catch {}
-    }
-  });
-  return result;
+  return [null, ...listFolders()].flatMap(d => listMdIn(d).map(f => getFileInfo(f, d)));
 }
 
 /* ── 헬스체크 ─────────────────────────────────────────────────────────── */
@@ -156,24 +143,9 @@ router.use(mailer.mailLogRouter('/mdboard'));
 /* ── 파일 목록 (폴더 구조 포함) ────────────────────────────────────────── */
 router.get('/files', async (req, res) => {
   try {
-    const entries = fs.readdirSync(CONTENTS_DIR, { withFileTypes: true });
-
-    const rootFilesAll = entries
-      .filter(e => e.isFile() && e.name.endsWith('.md'))
-      .map(e => getFileInfo(e.name, null));
-
-    const folderEntries = entries
-      .filter(e => e.isDirectory() && e.name !== 'img')
-      .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-
-    const foldersAll = folderEntries.map(d => {
-      try {
-        const files = fs.readdirSync(path.join(CONTENTS_DIR, d.name))
-          .filter(f => f.endsWith('.md'))
-          .map(f => getFileInfo(f, d.name));
-        return { name: d.name, files };
-      } catch { return { name: d.name, files: [] }; }
-    });
+    const rootFilesAll = listMdIn(null).map(f => getFileInfo(f, null));
+    // 하위 폴더는 name이 '상위/하위'인 항목으로 나온다 (트리로 묶는 것은 화면에서)
+    const foldersAll   = listFolders().map(d => ({ name: d, files: listMdIn(d).map(f => getFileInfo(f, d)) }));
 
     const htmlFilesAll = getAllHtmlFileInfos();
 
@@ -255,11 +227,10 @@ router.post('/save', async (req, res) => {
 
     name   = name.trim().replace(/[<>:"/\\|?*]/g, '_');
     if (!name.endsWith('.md')) name += '.md';
-    folder = folder ? folder.trim().replace(/[<>:"/\\|?*]/g, '_') : null;
-
     if (folder) {
       const fp = safeFolderPath(folder);
       if (!fp) return res.status(403).json({ error: 'Invalid folder' });
+      folder = cleanFolder(folder);
       if (!fs.existsSync(fp)) fs.mkdirSync(fp, { recursive: true });
     }
 
@@ -318,11 +289,7 @@ router.delete('/file/*', async (req, res) => {
 /* ── 폴더 목록 ────────────────────────────────────────────────────────── */
 router.get('/folders', (req, res) => {
   try {
-    const folders = fs.readdirSync(CONTENTS_DIR, { withFileTypes: true })
-      .filter(e => e.isDirectory() && e.name !== 'img')
-      .map(e => e.name)
-      .sort((a, b) => a.localeCompare(b, 'ko'));
-    res.json({ success: true, folders });
+    res.json({ success: true, folders: listFolders() });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -336,8 +303,8 @@ router.post('/folders', (req, res) => {
     const folderPath = safeFolderPath(name);
     if (!folderPath) return res.status(403).json({ error: '유효하지 않은 폴더명입니다.' });
     if (fs.existsSync(folderPath)) return res.status(409).json({ success: false, error: '이미 존재하는 폴더입니다.' });
-    fs.mkdirSync(folderPath);
-    res.json({ success: true, name: path.basename(folderPath) });
+    fs.mkdirSync(folderPath, { recursive: true });
+    res.json({ success: true, name: cleanFolder(name) });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

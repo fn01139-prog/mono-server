@@ -59,6 +59,8 @@ app.get('/sw.js', (req, res) => {
  * API 키만으로 접근 가능하다 — /auth/feedback/batch/* 와 동일 패턴.
  * 매칭되지 않는 경로는 그대로 다음 미들웨어(로그인 가드가 걸린 mdboard 라우터)로 넘어간다. */
 app.use('/mdboard/api', require('./projects/mdboard/publish-routes'));
+// 원격 MCP — 웹·모바일 Claude에서 문서 등록/조회 (MDBOARD_API_KEY)
+app.use('/mdboard/mcp', require('./projects/mdboard/mcp-routes'));
 
 /* ── location 외부 진입점 (로그인 가드 밖) — loader.mount()보다 먼저 마운트 ──
  * share-routes  : GET  /location/s/:token   공유 링크 (토큰이 곧 비밀키, 로그인 불필요)

@@ -214,7 +214,9 @@ customRoutes: [
 - 파일 식별자: `폴더명/파일명.md` 또는 `파일명.md` (경로 기반 unique key)
 - API 경로 인코딩: `filePath.split('/').map(encodeURIComponent).join('/')` (슬래시는 경로 구분자로 유지)
 - Express 라우트: `router.get('/file/*', ...)` → `req.params[0]`으로 전체 경로 수신
-- 최대 2 depth 제한, `img/` 폴더 접근 불가 (`safePath()` 함수로 검증)
+- 폴더는 최대 2단계(`개발가이드/mindmap/문서.md`), `img/` 폴더 접근 불가. 경로 검증과 폴더·파일 목록은 모두 `pathSafety.js`(`safePath`/`cleanFolder`/`listFolders`/`listMdPaths`)를 쓸 것 — 직접 `readdirSync`로 한 단계만 훑으면 하위 폴더 문서가 빠진다
+- `GET /files`의 `folders[].name`과 `GET /folders`는 하위 폴더를 `상위/하위` 문자열로 돌려준다
+- 프로젝트 개발 문서는 `개발가이드/<프로젝트명>` 폴더에 둔다
 
 **폴더 관련 API**
 - `GET /folders` — 폴더 목록
@@ -241,6 +243,8 @@ HTML 파일은 `contents/` 루트에만 저장되며 (서브폴더 없음), 사�
 - `POST /publish-html` — HTML 등록 `{ title, content, overwrite? }` (콘텐츠 루트에만 저장, `/upload-html`과 동일 제약)
 - `GET /publish/folders` — 폴더 목록 (브라우저용 로그인 필요 `GET /folders`와 경로 충돌 방지를 위해 별도 경로 사용)
 - 경로 검증 로직(`safePath`/`safeHtmlPath`/`safeFolderPath`)은 `index.js`와 이 라우터가 공유하도록 `projects/mdboard/pathSafety.js`에 단일 정의돼 있다
+- 등록·조회 로직과 API 키 검사는 `projects/mdboard/publisher.js`에 있고 `publish-routes.js`와 `mcp-routes.js`가 함께 쓴다
+- `mcp-routes.js` — `POST /mdboard/mcp` 원격 MCP(Streamable HTTP, stateless, `Authorization: Bearer` 또는 `x-api-key`에 `MDBOARD_API_KEY`). 웹·모바일 Claude용. 툴: `mdboard_publish_markdown`/`mdboard_publish_html`/`mdboard_list_folders`/`mdboard_list_files`/`mdboard_read_file`. 이 키는 파일별 공유 권한과 무관하게 모든 문서를 읽고 쓸 수 있으므로 관리자 키로 취급하고, 삭제 툴은 두지 않는다
 - `scripts/mdboard-mcp-server.js` — 위 API를 감싼 MCP(Model Context Protocol) stdio 서버. Claude Desktop 등 MCP 클라이언트에 등록하면 `mdboard_publish_markdown`/`mdboard_publish_html`/`mdboard_list_folders` 툴로 대화 중 정리한 내용을 바로 등록할 수 있다(파일시스템 접근이나 별도 CLI 실행 불필요). `@modelcontextprotocol/sdk` + `zod` 의존
 
 ### location 외부 진입점 (`projects/location/`)

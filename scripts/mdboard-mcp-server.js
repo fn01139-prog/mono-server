@@ -80,7 +80,7 @@ server.registerTool(
     inputSchema: {
       title: z.string().describe('파일명 (예: "claude-api-정리.md"). ".md" 확장자는 없으면 자동으로 붙는다.'),
       content: z.string().describe('마크다운 본문 전체'),
-      folder: z.string().optional().describe('저장할 폴더명. 생략하면 기본(루트) 폴더에 저장된다.'),
+      folder: z.string().optional().describe('저장할 폴더명. 하위 폴더는 "상위/하위" (최대 2단계, 예: "개발가이드/mindmap"). 생략하면 기본(루트) 폴더에 저장된다.'),
       overwrite: z.boolean().optional().describe('동일 경로에 파일이 이미 있을 때 덮어쓸지 여부 (기본 false)'),
     },
   },
