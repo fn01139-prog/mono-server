@@ -55,6 +55,11 @@ mark, .kn-hit { background: var(--v-mark-bg); color: inherit; border-radius: 2px
 .ex-input { flex: 1; min-width: 200px; max-width: 620px; padding: 9px 13px; border: 1px solid var(--v-border); border-radius: 7px; background: var(--v-bg); color: var(--v-text); font: inherit; font-size: 15px; }
 .ex-input:focus { outline: 2px solid var(--v-tag-bar); outline-offset: -1px; }
 .ex-input::placeholder { color: var(--v-text-sub); }
+.ex-folders { flex-basis: 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
+.ex-folders:empty { display: none; }
+.ex-folders .kn-chip { flex-shrink: 0; white-space: nowrap; }
+.ex-folders .kn-chip[aria-pressed="true"] { background: var(--v-link); border-color: var(--v-link); color: var(--v-surface); font-weight: 600; }
+.ex-folders .kn-chip[aria-pressed="true"] i { color: inherit; }
 .ex-body { flex: 1; min-height: 0; }
 .explore [hidden] { display: none !important; }
 
@@ -104,7 +109,7 @@ mark, .kn-hit { background: var(--v-mark-bg); color: inherit; border-radius: 2px
 .focus .node:not(.near) { opacity: .16; } .focus .edge:not(.near) { stroke-opacity: .05; } .focus .edge.near { stroke: var(--v-link); stroke-opacity: .85; }
 
 @media (max-width: 860px) {
-  .ex-head { padding: 10px 14px; } .ex-input { order: 3; flex-basis: 100%; max-width: none; font-size: 16px; }
+  .ex-head { padding: 10px 14px; } .ex-folders { order: 4; } .ex-input { order: 3; flex-basis: 100%; max-width: none; font-size: 16px; }
   .ex-search { padding: 16px 14px 60px; }
   .ex-map { grid-template-columns: 1fr; grid-template-rows: 58% 42%; }
   .map-side { border-left: 0; border-top: 1px solid var(--v-border); padding: 14px 16px 30px; }

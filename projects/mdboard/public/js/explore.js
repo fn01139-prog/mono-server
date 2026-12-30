@@ -8,7 +8,7 @@
   const send = (msg) => window.parent !== window && window.parent.postMessage(msg, '*');
   const params = new URLSearchParams(location.search);
   const quote = (s) => /\s/.test(s) ? `"${s}"` : s;
-  let tab = null, graph = null;
+  let tab = null, graph = null, folder = Store.get('explore-folder', '');
   $('exploreRoot').classList.add('theme-' + Store.get('view-theme', 'ivory'));
 
   /* ── 탭 ── */
@@ -29,15 +29,38 @@
     timer = setTimeout(() => tab === 'map' ? findNode() : runSearch(), 220);
   });
 
-  const getGraph = async () => graph || (graph = await API.get('/mdboard/api/graph'));
+  const inFolder = () => folder ? '&folder=' + encodeURIComponent(folder) : '';
+  async function getGraph() {
+    if (graph && graph.of === folder) return graph;
+    const of = folder, g = await API.get('/mdboard/api/graph?' + inFolder().slice(1));
+    if (of !== folder) return getGraph(); // 불러오는 사이 다른 폴더를 골랐다
+    if (folder && !(g.folders || []).some(f => f.key === folder)) { folder = ''; Store.set('explore-folder', ''); return getGraph(); } // 없어진 폴더
+    g.of = of; graph = g; renderFolders();
+    return g;
+  }
+
+  /* ── 폴더 필터: 전체 + 각 폴더 (검색·맵 공통) ── */
+  function renderFolders() {
+    const list = graph.folders || [], total = list.reduce((n, f) => n + f.count, 0);
+    $('exFolders').innerHTML = list.length < 2 ? '' : [{ key: '', name: '전체', count: total }, ...list]
+      .map(f => `<button class="kn-chip" data-folder="${esc(f.key)}" aria-pressed="${f.key === folder}">${esc(f.name)}<i>${f.count}</i></button>`).join('');
+  }
+  function setFolder(next) {
+    if (next === folder) return;
+    folder = next; Store.set('explore-folder', folder);
+    document.querySelectorAll('[data-folder]').forEach(b => b.setAttribute('aria-pressed', b.dataset.folder === folder));
+    tab === 'map' ? showMap() : runSearch();
+  }
 
   /* ══ 핵심 검색 ══ */
   let seq = 0;
   async function runSearch() {
     const q = $('exInput').value.trim(), my = ++seq;
     try {
-      if (!q) { const g = await getGraph(); if (my === seq) renderStart(g); return; }
-      const r = await API.get('/mdboard/api/search?q=' + encodeURIComponent(q));
+      const g = await getGraph(); // 폴더 목록 표시와 없어진 폴더 정리도 여기서 된다
+      if (my !== seq) return;
+      if (!q) return renderStart(g);
+      const r = await API.get('/mdboard/api/search?q=' + encodeURIComponent(q) + inFolder());
       if (my === seq) renderResults(r, q);
     } catch (e) {
       if (my === seq) $('exResults').innerHTML = `<p class="ex-info">검색하지 못했습니다. (${esc(e.message)})</p>`;
@@ -60,7 +83,8 @@
   function renderResults(r, q) {
     const out = $('exResults');
     if (!r.total) {
-      out.innerHTML = `<p class="ex-info">‘${esc(q)}’에 맞는 내용이 없습니다. 단어를 줄이거나 짧게 바꿔 보세요.</p>`;
+      out.innerHTML = `<p class="ex-info">‘${esc(q)}’에 맞는 내용이 없습니다. 단어를 줄이거나 짧게 바꿔 보세요.</p>` +
+        (folder ? '<button class="kn-chip" data-folder="">전체 폴더에서 찾기</button>' : '');
       return;
     }
     out.innerHTML = `<p class="ex-info">문서 ${r.total}개${r.total > r.results.length ? ` 중 ${r.results.length}개 표시` : ''}</p>` +
@@ -85,8 +109,9 @@
   }
 
   document.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-path],[data-q],[data-key]');
+    const el = e.target.closest('[data-path],[data-q],[data-key],[data-folder]');
     if (!el || el.closest('svg')) return;
+    if (el.dataset.folder !== undefined) return setFolder(el.dataset.folder);
     if (el.dataset.path) {
       const q = tab === 'search' ? $('exInput').value.trim() : (el.dataset.mark || '');
       send({ type: 'open-view', path: el.dataset.path, heading: el.dataset.h || '', nth: el.dataset.n, q });
@@ -99,8 +124,10 @@
   const view = { x: 0, y: 0, k: 1 };
   const NS = 'http://www.w3.org/2000/svg';
 
+  let mapOf = null;
   async function showMap() {
-    try { await getGraph(); } catch (e) { $('mapSide').innerHTML = `<p class="ex-info">키워드를 불러오지 못했습니다. (${esc(e.message)})</p>`; return; }
+    const of = folder;
+    try { await getGraph(); if (of !== folder && graph.of !== folder) return; if (mapOf !== graph.of) { mapOf = graph.of; selected = null; } } catch (e) { $('mapSide').innerHTML = `<p class="ex-info">키워드를 불러오지 못했습니다. (${esc(e.message)})</p>`; return; }
     build();
     if ($('exInput').value.trim()) findNode();
   }
@@ -288,7 +315,7 @@
     const kws = near.filter(x => x.type === 'kw');
     if (kws.length) $('sideKeys').innerHTML = `<p class="ex-h">함께 나오는 키워드</p>${nodeChips(kws)}`;
     try {
-      const r = await API.get('/mdboard/api/search?q=' + encodeURIComponent(q));
+      const r = await API.get('/mdboard/api/search?q=' + encodeURIComponent(q) + inFolder());
       if (my !== selSeq || selected !== id) return;
       $('sideHits').innerHTML = '<p class="ex-h">문서별 핵심</p>' + r.results.map(d =>
         `<div style="margin-bottom:16px"><button class="lp-doc" data-path="${esc(d.path)}"><strong>${esc(d.title)}</strong></button>${d.sections.slice(0, 1).map(s => sectionHtml(d, { ...s, points: s.points.slice(0, 2) }, r.terms, false)).join('')}</div>`).join('');

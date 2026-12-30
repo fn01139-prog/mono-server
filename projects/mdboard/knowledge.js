@@ -220,10 +220,14 @@ function refresh() {
 const corpusCache = new Map();
 const WEIGHT = { title: 6, tag: 8, heading: 3, strong: 2, body: 1 };
 
-function getCorpus(readable) {
+const ROOT = '__root__'; // 폴더에 넣지 않은 문서('기본') — index.html 사이드바와 같은 키
+const folderKey = (d) => d.folder || ROOT;
+
+/** folder: null이면 전체. 지정하면 키워드 통계까지 그 폴더 문서만으로 계산한다 */
+function getCorpus(readable, folder = null) {
   refresh();
-  const list = [...docs.values()].filter(d => readable === null || readable.has(d.path));
-  const key  = `${version}|${readable === null ? '*' : list.map(d => d.path).join('\n')}`;
+  const list = [...docs.values()].filter(d => (readable === null || readable.has(d.path)) && (!folder || folderKey(d) === folder));
+  const key  = `${version}|${folder || ''}|${readable === null ? '*' : list.map(d => d.path).join('\n')}`;
   if (corpusCache.has(key)) return corpusCache.get(key);
 
   const vocab = new Set();
@@ -283,7 +287,7 @@ function getCorpus(readable) {
   const label = (k) => [...(labels.get(k) || new Map([[k, 1]]))].sort((a, b) => b[1] - a[1])[0][0];
   const corpus = { entries, byPath: new Map(entries.map(e => [e.d.path, e])), uniq: [...uniq.values()], df, idf, label };
   corpus.resolve = makeResolver(entries);
-  if (corpusCache.size >= 8) corpusCache.delete(corpusCache.keys().next().value);
+  if (corpusCache.size >= 16) corpusCache.delete(corpusCache.keys().next().value);
   corpusCache.set(key, corpus);
   return corpus;
 }
@@ -355,8 +359,8 @@ function excerpt(b, terms, max = 240) {
 
 const tagMatch = (d, t) => [...d.tags.keys()].some(k => k === t || k.startsWith(`${t}/`));
 
-function search(readable, q, limit = 20) {
-  const c = getCorpus(readable);
+function search(readable, q, folder = null, limit = 20) {
+  const c = getCorpus(readable, folder);
   const query = parseQuery(q);
   const { terms } = query;
   const hasFilter = query.tag.length || query.file.length || query.path.length;
@@ -419,8 +423,17 @@ function search(readable, q, limit = 20) {
 
 /* ══ 6. 키워드 맵 ═════════════════════════════════════════════════════════ */
 
-function graph(readable, limit = 60) {
-  const c = getCorpus(readable);
+/** 읽을 수 있는 문서가 있는 폴더와 문서 수 ('기본'이 맨 앞) */
+function folders(readable) {
+  refresh();
+  const n = new Map();
+  for (const d of docs.values()) if (readable === null || readable.has(d.path)) n.set(folderKey(d), (n.get(folderKey(d)) || 0) + 1);
+  return [...n].map(([key, count]) => ({ key, name: key === ROOT ? '기본' : key, count }))
+    .sort((a, b) => (b.key === ROOT) - (a.key === ROOT) || a.name.localeCompare(b.name, 'ko'));
+}
+
+function graph(readable, folder = null, limit = 60) {
+  const c = getCorpus(readable, folder);
   // 문서마다 상위 키워드만 후보로 두고, 두 문서 이상을 잇는 키워드를 우선한다
   const cand = new Map();
   for (const e of c.uniq) for (const [k, w] of e.top.slice(0, 40)) cand.set(k, (cand.get(k) || 0) + w);
@@ -468,7 +481,7 @@ function graph(readable, limit = 60) {
     if (j === undefined || j === i || seen.has(`${i}>${j}`)) return;
     seen.add(`${i}>${j}`); docLinks.push([i, j]);
   }));
-  return { docs: docList, keywords, links, tags: [...tags.values()].sort((a, b) => b.docs.length - a.docs.length), docLinks };
+  return { folders: folders(readable), docs: docList, keywords, links, tags: [...tags.values()].sort((a, b) => b.docs.length - a.docs.length), docLinks };
 }
 
 /* ══ 7. 문서 한 건의 핵심·연결 ════════════════════════════════════════════ */

@@ -232,8 +232,8 @@ const knowledgeRoute = (fn) => async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 };
-router.get('/search',  knowledgeRoute((readable, req) => knowledge.search(readable, String(req.query.q || ''))));
-router.get('/graph',   knowledgeRoute((readable) => knowledge.graph(readable)));
+router.get('/search',  knowledgeRoute((readable, req) => knowledge.search(readable, String(req.query.q || ''), String(req.query.folder || '') || null)));
+router.get('/graph',   knowledgeRoute((readable, req) => knowledge.graph(readable, String(req.query.folder || '') || null)));
 router.get('/context', knowledgeRoute((readable, req) => knowledge.context(readable, String(req.query.path || ''))));
 
 /* ── 파일 저장 ────────────────────────────────────────────────────────── */
