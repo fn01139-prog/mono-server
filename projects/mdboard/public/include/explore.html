@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mdBoard - 핵심 검색 · 키워드 맵</title>
+  <link rel="stylesheet" href="/mdboard/css/view.css">
+  <link rel="stylesheet" href="/mdboard/css/knowledge.css">
+</head>
+<body>
+<div class="view-root explore" id="exploreRoot">
+  <div class="ex-head">
+    <div class="ex-tabs" role="tablist">
+      <button role="tab" data-tab="search">핵심 검색</button>
+      <button role="tab" data-tab="map">키워드 맵</button>
+    </div>
+    <input class="ex-input" id="exInput" type="search" autocomplete="off" spellcheck="false">
+    <button class="ex-manage" id="wordsBtn" hidden>단어 관리</button>
+    <div class="ex-folders" id="exFolders" role="group" aria-label="폴더로 좁히기"></div>
+  </div>
+  <div class="ex-body">
+    <div class="ex-search" id="tabSearch"><div class="ex-col" id="exResults"></div></div>
+    <div class="ex-map" id="tabMap" hidden>
+      <div class="map-stage">
+        <svg id="mapSvg" role="group" aria-label="키워드 연결 맵"><g id="mapView"></g></svg>
+        <div class="map-tools">
+          <div class="ex-tabs" id="mapMode">
+            <button data-mode="kw">키워드끼리</button>
+            <button data-mode="doc">문서와 함께</button>
+          </div>
+        </div>
+        <div class="map-zoom">
+          <button id="zoomIn" aria-label="확대">＋</button>
+          <button id="zoomOut" aria-label="축소">－</button>
+          <button id="zoomFit" aria-label="전체 보기" title="전체 보기">⤢</button>
+        </div>
+      </div>
+      <aside class="map-side" id="mapSide" aria-live="polite"></aside>
+    </div>
+  </div>
+
+  <!-- 단어 관리 (admin) -->
+  <dialog class="words" id="wordsDlg" aria-labelledby="wordsTitle">
+    <header><h2 id="wordsTitle">단어 관리</h2><button id="wordsClose" aria-label="닫기">✕</button></header>
+    <p class="ex-info">제외한 단어는 키워드 맵과 키워드 목록에 나오지 않습니다. 본문 검색에는 그대로 걸립니다.</p>
+    <form id="wordsForm">
+      <input class="ex-input" id="wordsInput" autocomplete="off" placeholder="제외할 단어 (쉼표로 여러 개)" aria-label="제외할 단어">
+      <button class="ex-manage" type="submit">제외</button>
+    </form>
+    <p class="words-msg" id="wordsMsg" role="status"></p>
+    <div id="wordsList"></div>
+  </dialog>
+</div>
+<script src="/mdboard/js/common.js"></script>
+<script src="/mdboard/js/explore.js"></script>
+</body>
+</html>

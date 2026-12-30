@@ -11,6 +11,8 @@ const pool    = require('../../shared/db');
 const { Marp } = require('@marp-team/marp-core');
 const perm    = require('./permissions');
 const mailer  = require('../../shared/mailer');
+const knowledge = require('./knowledge');
+const { requireRole } = require('../../core/auth');
 const router  = express.Router();
 
 /* ── 인증 ─────────────────────────────────────────────────────────────── *
@@ -218,6 +220,31 @@ router.get('/file/*', async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 });
+
+/* ── 핵심 검색 · 키워드 맵 · 문서 연결 (knowledge.js) ──────────────────── *
+ * 모두 읽기 권한이 있는 문서만 대상으로 계산한다.
+ * ────────────────────────────────────────────────────────────────────── */
+const knowledgeRoute = (fn) => async (req, res) => {
+  try {
+    const data = fn(await perm.readableFilePaths(req), req);
+    if (!data) return res.status(req.method === 'POST' ? 400 : 404).json({ success: false, error: req.method === 'POST' ? '입력값이 올바르지 않습니다.' : 'Not found' });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+router.get('/search',  knowledgeRoute((readable, req) => knowledge.search(readable, String(req.query.q || ''), String(req.query.folder || '') || null)));
+router.get('/graph',   knowledgeRoute((readable, req) => ({
+  ...knowledge.graph(readable, String(req.query.folder || '') || null), canManage: req.user.role === 'admin' })));
+router.get('/context', knowledgeRoute((readable, req) => knowledge.context(readable, String(req.query.path || ''))));
+
+// 키워드 제외 단어 관리 — 모든 사용자의 결과에 영향을 주므로 admin만
+router.get('/stopwords', requireRole('admin'), knowledgeRoute(() => knowledge.getWords()));
+router.post('/stopwords', requireRole('admin'), knowledgeRoute((readable, req) => {
+  const { words, excluded } = req.body || {};
+  if (!Array.isArray(words) || !words.length || words.length > 200 || typeof excluded !== 'boolean') return null;
+  return knowledge.setWords(words.map(String), excluded);
+}));
 
 /* ── 파일 저장 ────────────────────────────────────────────────────────── */
 router.post('/save', async (req, res) => {
